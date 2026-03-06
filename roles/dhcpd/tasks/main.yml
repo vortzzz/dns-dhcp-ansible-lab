@@ -1,0 +1,40 @@
+---
+- name: Instalar paquete DHCP
+  ansible.builtin.package:
+    name: "{{ dhcp_package }}"
+    state: present
+
+- name: Configurar interfaz de red para DHCPD (Rocky 9)
+  ansible.builtin.lineinfile:
+    path: /etc/sysconfig/dhcpd
+    regexp: '^DHCPDARGS='
+    line: 'DHCPDARGS="{{ service_interface }}"'
+    create: yes
+  notify: restart dhcpd
+
+- name: Abrir puerto DHCP en firewalld
+  ansible.posix.firewalld:
+    service: dhcp
+    permanent: yes
+    state: enabled
+    immediate: yes
+  when: ansible_facts.services['firewalld.service'] is defined
+
+- name: Generar configuración dhcpd.conf
+  ansible.builtin.template:
+    src: dhcpd.conf.j2
+    dest: "{{ dhcp_conf_dir }}/dhcpd.conf"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: restart dhcpd
+
+- name: Validar configuración dhcpd
+  ansible.builtin.command: dhcpd -t -cf {{ dhcp_conf_dir }}/dhcpd.conf
+  changed_when: false
+
+- name: Iniciar y habilitar servicio dhcpd
+  ansible.builtin.service:
+    name: "{{ dhcp_service }}"
+    state: started
+    enabled: yes

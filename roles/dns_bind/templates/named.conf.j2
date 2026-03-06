@@ -1,0 +1,56 @@
+// {{ ansible_managed }}
+options {
+    listen-on port 53 { 127.0.0.1; {{ server_ip }}; };
+    directory   "{{ bind_zone_dir }}";
+    dump-file   "{{ bind_zone_dir }}/data/cache_dump.db";
+    statistics-file "{{ bind_zone_dir }}/data/named_stats.txt";
+    memstatistics-file "{{ bind_zone_dir }}/data/named_mem_stats.txt";
+    secroots-file   "{{ bind_zone_dir }}/data/named.secroots";
+    recursing-file  "{{ bind_zone_dir }}/data/named.recursing";
+    
+    allow-query     { localhost; {{ network_address }}/24; };
+
+    recursion yes;
+
+    {% if dns_forwarders is defined and dns_forwarders | length > 0 %}
+    forwarders {
+        {% for fw in dns_forwarders %}
+        {{ fw }};
+        {% endfor %}
+    };
+    forward only;
+    {% endif %}
+
+    dnssec-validation yes;
+    managed-keys-directory "{{ bind_zone_dir }}/dynamic";
+    pid-file "/run/named/named.pid";
+    session-keyfile "/run/named/session.key";
+    include "/etc/crypto-policies/back-ends/bind.config";
+};
+
+logging {
+    channel default_debug {
+        file "data/named.run";
+        severity dynamic;
+    };
+};
+
+zone "." IN {
+    type hint;
+    file "named.ca";
+};
+
+include "/etc/named.rfc1912.zones";
+include "/etc/named.root.key";
+
+zone "{{ domain_name }}" IN {
+    type master;
+    file "{{ domain_name }}.db";
+    allow-update { none; };
+};
+
+zone "{{ network_address.split('.')[2] }}.{{ network_address.split('.')[1] }}.{{ network_address.split('.')[0] }}.in-addr.arpa" IN {
+    type master;
+    file "{{ network_address }}.db";
+    allow-update { none; };
+};

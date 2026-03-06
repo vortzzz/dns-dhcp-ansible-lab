@@ -1,0 +1,7 @@
+---
+- name: Configurar infraestructura base (DNS y DHCP)
+  hosts: infrastructure
+  become: yes
+  roles:
+    - dns_bind
+    - dhcpd

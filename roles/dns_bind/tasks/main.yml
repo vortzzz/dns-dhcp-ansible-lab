@@ -1,0 +1,54 @@
+---
+- name: Instalar paquetes de BIND
+  ansible.builtin.package:
+    name: "{{ bind_packages }}"
+    state: present
+
+- name: Abrir puertos DNS en firewalld
+  ansible.posix.firewalld:
+    service: dns
+    permanent: yes
+    state: enabled
+    immediate: yes
+  when: ansible_facts.services['firewalld.service'] is defined
+
+- name: Generar archivo de configuración named.conf
+  ansible.builtin.template:
+    src: named.conf.j2
+    dest: "{{ bind_conf_dir }}/named.conf"
+    owner: root
+    group: named
+    mode: '0640'
+  notify: restart named
+
+- name: Generar archivo de zona directa
+  ansible.builtin.template:
+    src: zone.forward.j2
+    dest: "{{ bind_zone_dir }}/{{ domain_name }}.db"
+    owner: root
+    group: named
+    mode: '0640'
+  notify: restart named
+
+- name: Generar archivo de zona inversa
+  ansible.builtin.template:
+    src: zone.reverse.j2
+    dest: "{{ bind_zone_dir }}/{{ network_address }}.db"
+    owner: root
+    group: named
+    mode: '0640'
+  notify: restart named
+
+- name: Validar configuración principal de named
+  ansible.builtin.command: named-checkconf {{ bind_conf_dir }}/named.conf
+  changed_when: false
+
+- name: Validar zona directa
+  ansible.builtin.command: named-checkzone {{ domain_name }} {{ bind_zone_dir }}/{{ domain_name }}.db
+  changed_when: false
+
+- name: Iniciar y habilitar servicio named
+  ansible.builtin.service:
+    name: "{{ bind_service }}"
+    state: started
+    enabled: yes

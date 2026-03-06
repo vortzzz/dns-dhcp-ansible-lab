@@ -1,0 +1,4 @@
+---
+dhcp_package: dhcp-server
+dhcp_service: dhcpd
+dhcp_conf_dir: /etc/dhcp

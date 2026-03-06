@@ -1,0 +1,17 @@
+; {{ ansible_managed }}
+$TTL 86400
+@   IN  SOA     ns1.{{ domain_name }}. admin.{{ domain_name }}. (
+        {{ dns_serial }}  ; Serial
+        3600        ; Refresh
+        1800        ; Retry
+        604800      ; Expire
+        86400 )     ; Minimum TTL
+
+    IN  NS      ns1.{{ domain_name }}.
+
+{{ server_ip.split('.')[3] }}    IN  PTR     ns1.{{ domain_name }}.
+{% for record in dns_records %}
+{% if record.type == 'A' and record.value.startswith(network_address.split('.')[0] + '.' + network_address.split('.')[1] + '.' + network_address.split('.')[2]) %}
+{{ record.value.split('.')[3] }}    IN  PTR     {{ record.name }}.{{ domain_name }}.
+{% endif %}
+{% endfor %}
